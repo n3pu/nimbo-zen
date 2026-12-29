@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+  <title>Nimbo Zen</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="scene" width="300" height="300"></canvas>
+  <div id="zzz"><span>z</span><span>z</span><span>z</span></div>
+  <div id="fx"></div>
+
+  <div id="wheel" class="hidden">
+    <svg id="rings" viewBox="0 0 300 300"></svg>
+    <div id="wheel-label"></div>
+  </div>
+
+  <div id="bubble" class="hidden"></div>
+  <div id="wx-tip" class="hidden"></div>
+  <div id="ask" class="hidden">
+    <p id="ask-q"></p>
+    <form id="ask-form">
+      <input id="ask-in" maxlength="20" autocomplete="off" spellcheck="false">
+      <button type="submit">OK</button>
+    </form>
+    <button id="ask-skip" type="button">depois</button>
+  </div>
+  <div id="game-hud" class="hidden"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+  <title>Caderninho do Nimbo</title>
+  <link rel="stylesheet" href="caderno.css">
+</head>
+<body>
+  <main id="book">
+    <header id="top">
+      <h1>Caderninho do <span id="h-name">Nimbo</span></h1>
+      <button id="close" title="Fechar">✕</button>
+    </header>
+    <nav id="tabs">
+      <button data-tab="perfil" class="on">Perfil</button>
+      <button data-tab="crescer">Crescimento</button>
+      <button data-tab="cuidar">Cuidados</button>
+      <button data-tab="recordes">Recordes</button>
+      <button data-tab="clima">Clima</button>
+    </nav>
+
+    <section id="perfil" class="page on">
+      <div class="hero">
+        <img id="portrait" alt="">
+        <div class="names">
+          <label>Nome do pet <input id="in-name" maxlength="16"></label>
+          <label>Quem cuida <input id="in-owner" maxlength="20" placeholder="Seu nome"></label>
+        </div>
+      </div>
+      <div class="level-card">
+        <div class="badge"><small>nível</small><b id="lv">1</b></div>
+        <div class="lv-info">
+          <div class="stage-line"><b id="stage-name">Gotinha</b> <span id="stage-range"></span></div>
+          <div class="xpbar"><i id="xp-fill"></i></div>
+          <small id="xp-text"></small>
+        </div>
+      </div>
+      <p id="mood" class="mood"></p>
+      <div id="stats"></div>
+      <div class="facts" id="facts"></div>
+    </section>
+
+    <section id="crescer" class="page">
+      <p class="intro">O Nimbo ganha <b>XP</b> quando é bem cuidado. A cada nível ele cresce um pouquinho, e em alguns níveis muda de <b>fase</b> e ganha um enfeite novo. Ele começa como uma <b>gotinha de chuva</b>, evapora e vira nuvem, e vai <b>até o nível 30</b>, quando vira <b>Nuvem Sonhadora</b>.</p>
+      <ol id="timeline"></ol>
+      <h3>Como ganhar XP</h3>
+      <table id="xp-table"></table>
+      <p class="note">A curva fica mais lenta conforme ele cresce: os primeiros níveis vêm em minutos, e chegar ao 30 leva semanas de carinho.</p>
+    </section>
+
+    <section id="cuidar" class="page">
+      <h3>O que ele sente</h3>
+      <div id="care-stats"></div>
+      <h3>Bom saber</h3>
+      <ul class="tips">
+        <li><b>Clique</b> nele para fazer carinho. <b>Clique direito</b> abre a roda de opções.</li>
+        <li><b>Arraste</b> até uma borda ou canto da tela para encaixar.</li>
+        <li>Na roda, o anel roxo fininho mostra o XP até o próximo nível, e os 4 arcos coloridos mostram barriga, energia, alegria e limpeza.</li>
+        <li>Com o app fechado ele continua vivendo, mas na metade do ritmo e por no máximo 8 horas.</li>
+        <li>Se algum atributo ficar abaixo de 20%, ele fica tristinho e acinzentado.</li>
+        <li>Dormindo ele recupera energia e acorda sozinho quando a energia enche.</li>
+        <li><b id="kbd">Ctrl+Alt+N</b> mostra ou esconde o Nimbo de qualquer lugar.</li>
+      </ul>
+    </section>
+
+    <section id="recordes" class="page">
+      <div class="rec-head">
+        <h3>Salto Estelar</h3>
+        <button id="play" class="btn">Jogar ▸</button>
+      </div>
+      <table id="scores"></table>
+      <p id="no-scores" class="note">Nenhuma partida ainda. Que tal tentar?</p>
+      <div class="rec-head">
+        <h3>Raio Fofo</h3>
+        <button id="play-battle" class="btn">Batalhar ▸</button>
+      </div>
+      <table id="battles"></table>
+      <p id="no-battles" class="note">Nenhuma batalha ainda.</p>
+      <h3>Estrelas cadentes</h3>
+      <p id="best-catch" class="note"></p>
+    </section>
+
+    <section id="clima" class="page">
+      <div class="wx-now" id="wx-now">
+        <div class="wx-icon" id="wx-icon">🕒</div>
+        <div>
+          <b id="wx-text">Só pelo relógio</b>
+          <div class="wx-temp" id="wx-temp"></div>
+          <small id="wx-place"></small>
+        </div>
+      </div>
+      <h3>Onde você está</h3>
+      <form id="city-form" class="city-form">
+        <input id="city-in" maxlength="80" placeholder="Digite sua cidade" autocomplete="off">
+        <button class="btn" type="submit">Buscar</button>
+      </form>
+      <ul id="city-results" class="city-results"></ul>
+      <p id="city-msg" class="note"></p>
+      <button id="city-clear" class="link" type="button">Não usar cidade (só dia e noite pelo relógio)</button>
+      <h3>Como o clima muda o Nimbo</h3>
+      <ul class="tips">
+        <li><b>Dia e noite</b> seguem o nascer e o pôr do sol da sua cidade. De noite aparece a lua e ele cansa mais rápido.</li>
+        <li><b>☀️ Sol</b> e <b>⛅ sol com nuvens</b>: a alegria cai mais devagar.</li>
+        <li><b>☁️ Nublado</b>: nuvens cinzas ao lado dele.</li>
+        <li><b>🌧️ Chuva</b>: chove do Nimbo, e a chuva vai limpando ele sozinha.</li>
+        <li><b>16 °C ou menos</b>: ele põe um gorrinho. <b>31 °C ou mais</b>: fica suadinho.</li>
+      </ul>
+      <p class="note">O clima vem do Open-Meteo (gratuito, sem conta) e é atualizado a cada 15 minutos. Só o nome da cidade e as coordenadas saem do seu computador.</p>
+    </section>
+  </main>
+  <script type="module" src="caderno.js"></script>
+</body>
+</html>

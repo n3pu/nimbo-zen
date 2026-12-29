@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+  <title>Salto Estelar</title>
+  <link rel="stylesheet" href="jogo.css">
+</head>
+<body>
+  <main id="frame">
+    <header id="top">
+      <h1>Salto Estelar</h1>
+      <button id="close" title="Fechar (Esc)">✕</button>
+    </header>
+    <div id="sky">
+      <canvas id="game"></canvas>
+      <div id="hud">
+        <div><small>pontos</small><b id="score">0</b></div>
+        <div class="mid"><small>altura</small><b id="height">0 m</b></div>
+        <div class="right"><small>recorde</small><b id="best">0</b></div>
+      </div>
+      <div id="pops"></div>
+
+      <div id="start" class="panel">
+        <h2>Salto Estelar</h2>
+        <p>Leve o <b id="pet-name">Nimbo</b> até o céu!</p>
+        <ul>
+          <li>Mova o <b>mouse</b> para guiar a nuvem.</li>
+          <li>Ao tocar uma <b>estrela</b>, ela quica mais alto.</li>
+          <li>Cada estrela seguida vale mais: 10, 20, 30…</li>
+          <li>A <b class="pink">estrela-cometa</b> rosa <b>dobra</b> os pontos!</li>
+        </ul>
+        <button class="btn" id="go">Clique para saltar</button>
+      </div>
+
+      <div id="over" class="panel hidden">
+        <h2 id="over-title">Fim do salto!</h2>
+        <div class="big"><b id="final">0</b><small>pontos</small></div>
+        <p id="over-sub"></p>
+        <ol id="top5"></ol>
+        <div class="row">
+          <button class="btn" id="again">De novo</button>
+          <button class="btn alt" id="exit">Fechar</button>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="jogo.js"></script>
+</body>
+</html>

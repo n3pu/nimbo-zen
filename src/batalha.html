@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+  <title>Raio Fofo</title>
+  <link rel="stylesheet" href="batalha.css">
+</head>
+<body>
+  <main id="strip">
+    <div id="grip" title="Arraste para mover">⋮⋮</div>
+    <div id="stage">
+      <canvas id="game"></canvas>
+
+      <div id="start" class="bar">
+        <b>⚡ Raio Fofo</b>
+        <span>mouse aqui: <b id="pet-name">Nimbo</b> corre · clique: raio</span>
+        <button class="btn" id="go">JOGAR</button>
+      </div>
+
+      <div id="over" class="bar hidden">
+        <b id="over-title">Fim!</b>
+        <b id="final" class="big">0 pts</b>
+        <span id="over-sub"></span>
+        <button class="btn" id="again">DE NOVO</button>
+        <button class="btn alt" id="exit">SAIR</button>
+      </div>
+    </div>
+    <button id="close" title="Fechar (Esc)">✕</button>
+  </main>
+  <script type="module" src="batalha.js"></script>
+</body>
+</html>
