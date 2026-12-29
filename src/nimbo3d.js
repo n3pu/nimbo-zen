@@ -5,7 +5,7 @@
 // Fases: gota → fiapo de nuvem → algodão → cúmulo → nuvem grandona.
 import * as THREE from './vendor/three.module.js';
 import {
-  clamp, smin, smax, sphere, ellipsoid, roundCone, puffyStar,
+  clamp, smin, smax, sphere, ellipsoid, roundCone, puffyStar, star2,
   polygonize, offsetGeometry, surfaceAt, topAt,
 } from './sdf.js';
 export { THREE };
@@ -82,13 +82,27 @@ export function makeStarMesh(color = 0xffd76a, size = 9.5, layer = 0) {
   return outline(new THREE.Mesh(geo, starMats[color]), geo, size, line, rim, layer);
 }
 
+// Luz calibrada para que, em brilho 100%, a parte iluminada mostre a cor escolhida
+// de verdade (antes ficava em ~84% dela e o Nimbo parecia escuro).
+// O brilho (Caderninho → Perfil) multiplica tudo e vale em todas as cenas abertas.
+const AMB = 1.37, SUN = 1.79;
+let brightness = 1;
+const allLights = new Set();
 export function addLights(scene) {
-  const amb = new THREE.AmbientLight(0xffffff, 1.15);
-  const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+  const amb = new THREE.AmbientLight(0xffffff, AMB * brightness);
+  const sun = new THREE.DirectionalLight(0xffffff, SUN * brightness);
   sun.position.set(-120, 170, 220);
   scene.add(amb, sun);
-  return { amb, sun };
+  const l = { amb, sun };
+  allLights.add(l);
+  return l;
 }
+export const clampBrightness = v => (Number.isFinite(v) ? Math.min(1.4, Math.max(0.8, v)) : 1);
+export function setBrightness(v) {
+  brightness = clampBrightness(v);
+  for (const l of allLights) { l.amb.intensity = AMB * brightness; l.sun.intensity = SUN * brightness; }
+}
+export const getBrightness = () => brightness;
 
 // ----- corpos das fases (bolhas: [x, y, z, rx, ry, rz]) -----
 const C = { y: -2, r: 46 };     // a "cara": igual em todas as fases
@@ -309,6 +323,112 @@ export function buildNimbo() {
   stick(sweat, 38, 24, 4);
   squash.add(sweat);
 
+  // ----- skins de temporada (Virada Estelar) -----
+  const skins = {};
+  // óculos de estrelinha: duas armações de estrela douradas com ponte, uma peça só
+  {
+    const ring = (x, y, z, cx, spin) => {
+      const c = Math.cos(spin), sn = Math.sin(spin);
+      const lx = (x - cx) * c - y * sn, ly = (x - cx) * sn + y * c;
+      const d2 = Math.abs(star2(lx, ly + 1.5, 15.5, 0.58)) - 1.7;
+      const az = Math.abs(z) - 1.3;
+      return Math.hypot(Math.max(d2, 0), Math.max(az, 0)) + Math.min(Math.max(d2, az), 0) - 0.9;
+    };
+    const f = (x, y, z) => smin(smin(ring(x, y, z, -16, 0.1), ring(x, y, z, 16, -0.1), 1.2),
+      roundCone(x, y, z, [-4, 3, 0], [4, 3, 0], 1.6, 1.6), 1.5);
+    const g = new THREE.Group();
+    g.add(solid('skin-oculos', f, [-36, -18, -5], [36, 19, 5], 0.55, { color: 0xffd76a, line: 1.5, rim: 1.2, layer: 4 }));
+    skins['oculos-festa'] = stick(g, 0, 1, 4.2);
+    face.add(g);
+  }
+  // gravatinha de gala: borboleta dourada com nó laranjinha
+  {
+    const wing = (x, y, z, sx) => roundCone(x, y / 1.45, z / 0.6, [0, 0, 0], [10 * sx, 0, 0], 2.6, 6.4) * 0.6;
+    const f = (x, y, z) => smin(smin(wing(x, y, z, -1), wing(x, y, z, 1), 1.5), ellipsoid(x, y, z, 0, 0, 0, 4.4, 5, 3.8), 2);
+    const colorFn = (x, y) => (Math.abs(x) < 4.6 ? 0xffb347 : Math.abs(x) > 13 ? 0xffe6a0 : 0xffd76a);
+    const g = new THREE.Group();
+    g.add(solid('skin-gravata', f, [-19, -12, -6], [19, 12, 6], 0.55, { colorFn, line: 1.6, rim: 1.3, layer: 4 }));
+    skins.gravatinha = stick(g, 0, -36, 2.2);
+    squash.add(g);
+  }
+  // chapéu de festa: cone listrado em espiral, faixa dourada e pompom
+  const partyHat = new THREE.Group();
+  {
+    const f = (x, y, z) => {
+      const cone = roundCone(x, y, z, [0, 0, 0], [0, 37, 0], 16, 2.2);
+      const band = Math.hypot(Math.hypot(x, z) - 15.3, y - 1) - 3.3;
+      const pom = sphere(x, y, z, 0, 40.5, 0, 5.6);
+      return smin(smin(cone, band, 2), pom, 2.5);
+    };
+    const colorFn = (x, y, z) => {
+      if (y > 36) return 0xfffaf3;
+      if (y < 4.6 && Math.hypot(x, z) > 13) return 0xffd76a;
+      const k = (y * 0.3 + Math.atan2(z, x) * 1.2732) % 2;   // 4 voltas de listra
+      return (k < 0 ? k + 2 : k) < 1 ? 0xff8cb4 : 0xfff6c2;
+    };
+    partyHat.add(solid('skin-chapeu', f, [-21, -5, -21], [21, 47, 21], 0.8, { colorFn, line: 2, rim: 1.5, layer: 2 }));
+    partyHat.rotation.z = -0.26;
+    partyHat.scale.setScalar(1.2);
+    squash.add(partyHat);
+    skins['chapeu-festa'] = partyHat;
+  }
+  // fogos de artifício: estourinhos de estrelas em volta dele, um atrás do outro
+  const fireworks = new THREE.Group();
+  const FW_COLORS = [0xff8cb4, 0xffd76a, 0x9fe8c8, 0x9fd6ff, 0xc9b3ff];
+  const bursts = [0, 1, 2].map(b => {
+    const g = new THREE.Group();
+    const sparks = Array.from({ length: 8 }, () => makeStarMesh(0xffd76a, 4.2, -2));
+    const trail = makeStarMesh(0xfff6c2, 3, -2);
+    g.add(trail, ...sparks);
+    fireworks.add(g);
+    return { g, sparks, trail, cycle: -1, b };
+  });
+  const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  function placeBurst(B, cycle) {
+    B.cycle = cycle;
+    const n = cycle * 3 + B.b;
+    const side = hash(n) < 0.5 ? -1 : 1;
+    B.cx = side * (48 + hash(n + 0.3) * 34);
+    B.cy = 34 + hash(n + 0.6) * 46;
+    const color = FW_COLORS[Math.floor(hash(n + 0.9) * FW_COLORS.length)];
+    B.sparks.forEach((sp, i) => {
+      const c = i % 2 ? 0xfff6c2 : color;
+      starMats[c] ||= toonMat(c);
+      sp.material = starMats[c];
+    });
+  }
+  function updateFireworks(t) {
+    const period = 2.6;
+    for (const B of bursts) {
+      const tt = t / period + B.b / 3;
+      const cycle = Math.floor(tt), p = tt - cycle;
+      if (cycle !== B.cycle) placeBurst(B, cycle);
+      if (p < 0.28) {
+        // subindo
+        const k = p / 0.28;
+        B.trail.visible = true;
+        B.trail.position.set(B.cx, B.cy - 46 * (1 - k) * (1 - k), -30);
+        B.trail.scale.setScalar(1);
+        B.sparks.forEach(sp => { sp.visible = false; });
+      } else {
+        // estourou
+        const k = (p - 0.28) / 0.72;
+        const r = 30 * (1 - (1 - k) ** 3);
+        B.trail.visible = false;
+        B.sparks.forEach((sp, i) => {
+          const a = (i / 8) * Math.PI * 2 + B.b;
+          sp.visible = true;
+          sp.position.set(B.cx + Math.cos(a) * r, B.cy + Math.sin(a) * r - k * k * 8, -30);
+          sp.scale.setScalar(Math.max(0.01, 1.15 - k * k * 1.1));
+          sp.rotation.z = a + k * 2;
+        });
+      }
+    }
+  }
+  root.add(fireworks);
+  skins.fogos = fireworks;
+  Object.values(skins).forEach(o => { o.visible = false; });
+
   // sujeirinha
   const dirt = new THREE.Group();
   const dirtMat = flatMat(0x7d6b8f);
@@ -324,7 +444,7 @@ export function buildNimbo() {
     stage: -1, sleeping: false, mood: 'happy', scale: 1, targetScale: 1,
     look: new THREE.Vector2(), lookTarget: new THREE.Vector2(),
     lean: 0, leanTarget: 0, squish: 0, squishV: 0, wiggle: 0, hop: 0,
-    nextBlink: 2500, blinkUntil: 0, bob: true, steady: false,
+    nextBlink: 2500, blinkUntil: 0, bob: true, steady: false, cold: false, skins: {},
     color: new THREE.Color(0xb19cff), colorTarget: new THREE.Color(0xb19cff),
   };
   const moodMouth = () => (st.mood === 'tired' ? 'pant' : st.mood);
@@ -352,7 +472,7 @@ export function buildNimbo() {
       tilt.rotation.set(0, 0, 0);
     } else {
       tilt.rotation.y = st.look.x * 0.42;
-      tilt.rotation.x = -st.look.y * 0.28;
+      tilt.rotation.x = st.look.y * 0.28;   // mouse embaixo (y da tela cresce para baixo) -> rosto inclina para baixo
       tilt.rotation.z = st.lean + Math.sin(t * 22) * 0.12 * st.wiggle;
     }
     eyesRoot.position.set(st.look.x * 2.6, -st.look.y * 2, 0);
@@ -391,6 +511,8 @@ export function buildNimbo() {
     eyes.forEach(e => { e.scale.y = eyeY; e.visible = !st.sleeping; });
     closedEyes.visible = st.sleeping;
 
+    if (fireworks.visible) updateFireworks(t);
+
     st.color.lerp(st.colorTarget, Math.min(1, dt * 2));
     bodyMat.color.copy(st.color);
   }
@@ -407,7 +529,7 @@ export function buildNimbo() {
     squish(amount = 0.18) { st.squishV -= amount * 14; },
     hop() { st.hop = 1; st.squishV += 2; },
     wiggle() { st.wiggle = 1; },
-    setSleeping(v) { st.sleeping = v; setMouth(v ? 'sleep' : moodMouth()); },
+    setSleeping(v) { st.sleeping = v; setMouth(v ? 'sleep' : moodMouth()); api.setSkins(st.skins); },
     setMood(kind) {
       if (st.mood === kind) return;
       st.mood = kind;
@@ -439,9 +561,19 @@ export function buildNimbo() {
       rainbow.visible = i >= 3;
       orbitStar.visible = i >= 4;
       hat.position.set(-4, topAt(f, -4, 0) - 7, -2);
+      partyHat.position.set(7, topAt(f, 7, 0) - 5, -2);
     },
     setDirty(v) { dirt.visible = v; },
-    setOutfit({ cold = false, hot = false } = {}) { hat.visible = cold; sweat.visible = hot; },
+    setOutfit({ cold = false, hot = false } = {}) { st.cold = cold; sweat.visible = hot; api.setSkins(st.skins); },
+    // skins de temporada: { head, face, body, effect } com os ids vestidos
+    setSkins(equip = {}) {
+      st.skins = equip || {};
+      const on = new Set(Object.values(st.skins).filter(Boolean));
+      for (const [id, obj] of Object.entries(skins)) obj.visible = on.has(id);
+      // o chapéu de festa fica no lugar do gorrinho de frio
+      hat.visible = !!st.cold && !on.has('chapeu-festa');
+      fireworks.visible = on.has('fogos') && !st.sleeping;
+    },
   };
   api.setStage(0, 1, true);
   api.setOutfit({});
@@ -680,7 +812,8 @@ export function createNimbo(canvas, { width, height, center }) {
 }
 
 // Desenha cada fase numa imagem (para o Caderninho)
-export function renderStagePortraits(stages, size = 120) {
+// retratos: cada item { stage, scale, color, skins, t }
+export function renderPortraits(items, size = 120) {
   const canvas = document.createElement('canvas');
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(2);
@@ -690,19 +823,32 @@ export function renderStagePortraits(stages, size = 120) {
   const camera = new THREE.OrthographicCamera(-half, half, half + 12, -half + 12, 1, 1000);
   camera.position.set(0, 0, 400);
   const scene = new THREE.Scene();
-  addLights(scene);
+  const lights = addLights(scene);
   const pet = buildNimbo();
   scene.add(pet.group);
-  const out = stages.map((s, i) => {
-    pet.setStage(i, s.scale, true);
-    pet.setColor(s.color, true);
-    pet.group.position.x = i === 1 ? -14 : 0;   // o Fiapinho tem rabinho comprido
-    pet.setBob(false);
-    pet.update(0, 0.5);
+  pet.setBob(false);
+  const out = items.map(it => {
+    // zoom/dy: aproxima a câmera (ex.: miniatura de uma skin)
+    const z = it.zoom || 1, dy = it.dy || 0;
+    camera.left = -half / z; camera.right = half / z;
+    camera.top = (half + 12) / z + dy; camera.bottom = (-half + 12) / z + dy;
+    camera.updateProjectionMatrix();
+    pet.setStage(it.stage, it.scale, true);
+    pet.setColor(it.color, true);
+    pet.setSkins(it.skins || {});
+    pet.group.position.x = it.stage === 1 ? -14 : 0;
+    pet.update(0, it.t ?? 0.5);
     pet.group.position.y = 0;
     renderer.render(scene, camera);
     return canvas.toDataURL('image/png');
   });
   renderer.dispose();
+  renderer.forceContextLoss();
+  allLights.delete(lights);   // o navegador limita quantos contextos WebGL ficam abertos
   return out;
+}
+
+// retratos das fases; color troca a cor de todas (cor escolhida pelo dono)
+export function renderStagePortraits(stages, size = 120, color = null) {
+  return renderPortraits(stages.map((s, i) => ({ stage: i, scale: s.scale, color: color || s.color })), size);
 }

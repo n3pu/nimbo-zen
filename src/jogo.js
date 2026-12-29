@@ -1,6 +1,7 @@
 // Salto Estelar: a nuvem sobe quicando de estrela em estrela.
-import { THREE, buildNimbo, addLights, makeStarMesh, cloudPuff, flatMat } from './nimbo3d.js';
+import { THREE, buildNimbo, addLights, makeStarMesh, cloudPuff, flatMat, setBrightness } from './nimbo3d.js';
 import { progress } from './growth.js';
+import { colorHex, equippedSkins } from './seasons.js';
 
 const api = window.nimbo || {
   getPet: async () => null, gameResult() {}, closeSelf() {}, getConfig: async () => ({}),
@@ -38,12 +39,15 @@ const ground = new THREE.Group();
 
 // a nuvem jogadora
 const pet = buildNimbo();
-const holder = new THREE.Group();
-holder.add(pet.group);
+const holder = new THREE.Group();   // posição e tamanho
+const pose = new THREE.Group();     // giros e poses de salto (guiados pelo movimento)
+holder.add(pose);
+pose.add(pet.group);
 holder.scale.setScalar(0.42);
 scene.add(holder);
 pet.setBob(false);
-pet.setSteady(true);   // no jogo a nuvem fica firme: sem balançar nem inclinar
+pet.setSteady(true);   // sem balanço aleatório: quem mexe a nuvem são as poses abaixo
+const P = { face: 0, faceTarget: 0, yaw: 0, roll: 0, pitch: 0, sx: 1, sy: 1, spin: 0, spinT: 0, hopT: 0 };
 
 // estrelas
 const STAR_R = 12;
@@ -61,7 +65,7 @@ function makeStar(x, y, comet) {
   m.position.set(x, y, 0);
   scene.add(m);
   const s = {
-    mesh: m, x, y, comet, alive: true, popT: 0,
+    mesh: m, x, y, comet, alive: true, popT: 0, fallV: 0,
     sway: 10 + Math.random() * 25, speed: 0.6 + Math.random() * 1.2, phase: Math.random() * 6.28,
     size: 1,
   };
@@ -73,8 +77,9 @@ function makeStar(x, y, comet) {
 const GRAV = 1450;
 const JUMP = 690;
 const CLOUD_R = 24;
-let state = 'ready';     // ready | play | over
-let cloud, camY, nextY, score, streak, starsHit, maxY, sinceComet, mouseX, onGround, t0, best = 0;
+let state = 'ready';     // ready (painel) | armed (no chão, esperando o clique) | play | over
+let cloud, camY, nextY, score, streak, starsHit, maxY, sinceComet, onGround, t0, best = 0;
+let mouseX = 0;
 let topScores = [];
 let petData = null;
 
@@ -84,8 +89,9 @@ function reset() {
   camY = H / 2 - 40;
   nextY = 150;
   score = 0; streak = 0; starsHit = 0; maxY = 0; sinceComet = 0;
-  mouseX = 0; onGround = true;
+  onGround = true;
   ground.visible = true;
+  P.spin = 0; P.spinT = 0;
   fillStars();
   updateHud();
 }
@@ -115,7 +121,7 @@ sky.addEventListener('mousemove', e => {
 sky.addEventListener('pointerdown', e => {
   if (e.target.closest('.panel')) return;
   if (state === 'ready') start();
-  else if (state === 'play' && onGround) jump(JUMP * 1.05);
+  else if (state === 'armed') launch();
 });
 $('#go').addEventListener('click', e => { e.stopPropagation(); start(); });
 $('#again').addEventListener('click', () => { reset(); start(); });
@@ -123,12 +129,22 @@ $('#exit').addEventListener('click', () => api.closeSelf());
 $('#close').addEventListener('click', () => api.closeSelf());
 window.addEventListener('keydown', e => {
   if (e.key === 'Escape') api.closeSelf();
-  if ((e.key === ' ' || e.key === 'Enter') && state !== 'play') { if (state === 'over') reset(); start(); }
+  if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault();
+    if (state === 'armed') launch();
+    else if (state !== 'play') { if (state === 'over') reset(); start(); }
+  }
 });
 
+// fecha o painel: a nuvem fica no chão seguindo o mouse até o primeiro clique
 function start() {
   $('#start').classList.add('hidden');
   $('#over').classList.add('hidden');
+  $('#hint').classList.remove('hidden');
+  state = 'armed';
+}
+function launch() {
+  $('#hint').classList.add('hidden');
   state = 'play';
   t0 = performance.now();
   jump(JUMP * 1.05);
@@ -162,6 +178,7 @@ function updateHud() {
 
 function gameOver() {
   state = 'over';
+  $('#hint').classList.add('hidden');
   const height = Math.floor(maxY / 10);
   const entry = { score, stars: starsHit, height, date: Date.now(), me: true };
   const list = [...topScores.map(s => ({ ...s, me: false })), entry].sort((a, b) => b.score - a.score);
@@ -189,12 +206,15 @@ function frame() {
   last = now;
   const t = (now - tStart) / 1000;
 
-  if (state === 'play' || state === 'ready') {
-    // segue o mouse com suavidade
+  if (state !== 'over') {
+    // segue o mouse com suavidade (mais macio no chão, mais esperto no ar)
     const prevX = cloud.x;
     const limit = W / 2 - 22;
-    cloud.x += (Math.max(-limit, Math.min(limit, mouseX)) - cloud.x) * Math.min(1, dt * 9);
+    const follow = state === 'play' ? 9 : 5;
+    cloud.x += (Math.max(-limit, Math.min(limit, mouseX)) - cloud.x) * Math.min(1, dt * follow);
     cloud.vx = (cloud.x - prevX) / Math.max(dt, 0.001);
+  } else {
+    cloud.vx *= 0.9;
   }
 
   if (state === 'play' && !onGround) {
@@ -219,17 +239,20 @@ function frame() {
         }
         jump(JUMP);
         pet.flashMouth('happy', 400);
+        // pose do toque: a cada 3 estrelas um giro completo, nas outras um pulinho de alegria
+        if (starsHit % 3 === 0) { P.spinT = 0.65; P.spinDir = P.face >= 0 ? 1 : -1; } else P.hopT = 0.35;
         break;
       }
     }
 
-    // chão (só enquanto a câmera não subiu)
-    if (ground.visible && cloud.y <= CLOUD_R + 6 && cloud.vy < 0) {
-      cloud.y = CLOUD_R + 6; cloud.vy = 0; onGround = true; streak = 0;
-      pet.squish(0.2);
+    // voltou ao chão depois de saltar = fim (antes ela ficava parada esperando outro clique)
+    if (cloud.y <= CLOUD_R + 6 && cloud.vy < 0) {
+      cloud.y = CLOUD_R + 6; cloud.vy = 0; onGround = true;
+      pet.squish(0.3);
+      gameOver();
     }
     // caiu para fora da tela = fim
-    if (cloud.y < camY - H / 2 - 40) gameOver();
+    if (state === 'play' && cloud.y < camY - H / 2 - 40) gameOver();
 
     // câmera acompanha a subida (nunca desce)
     camY = Math.max(camY, cloud.y - H * 0.08);
@@ -246,18 +269,21 @@ function frame() {
       s.mesh.rotation.z = Math.sin(t * 1.4 + s.phase) * 0.08;
       if (s.comet) s.mesh.rotation.y = Math.sin(t * 2) * 0.12;
     } else {
+      // tocada: afunda para baixo girando e encolhendo até sumir
       s.popT += dt;
-      s.mesh.scale.setScalar(s.size * (1 + s.popT * 5));
-      s.mesh.rotation.z += dt * 12;
-      if (s.popT > 0.16) { scene.remove(s.mesh); stars.splice(i, 1); continue; }
+      s.fallV += 900 * dt;
+      s.mesh.position.y -= s.fallV * dt;
+      const k = Math.min(1, s.popT / 0.5);
+      s.mesh.scale.setScalar(Math.max(0.001, s.size * (1 + 0.25 * Math.sin(k * Math.PI)) * (1 - k * k)));
+      s.mesh.rotation.z += dt * (6 + k * 6);
+      if (k >= 1) { scene.remove(s.mesh); stars.splice(i, 1); continue; }
     }
     if (s.y < camY - H / 2 - 60) { scene.remove(s.mesh); stars.splice(i, 1); }
   }
 
-  // nuvem: posição, inclinação e olhar
+  // nuvem: posição e poses
   holder.position.set(cloud.x, cloud.y - 4, 10);
-  if (state === 'play' && !onGround) pet.look(cloud.vx * 0.002, cloud.vy > 0 ? -0.7 : 0.6);
-  else pet.look(mouseX / (W / 2) * 0.6, 0);
+  updatePose(dt, t);
   pet.update(dt, t);
 
   camera.top = camY + H / 2; camera.bottom = camY - H / 2;
@@ -266,13 +292,51 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
+// ---------- poses: vira para onde vai, estica subindo, encolhe caindo, gira nos toques ----------
+const ease = (cur, target, rate, dt) => cur + (target - cur) * Math.min(1, dt * rate);
+function updatePose(dt, t) {
+  const air = state === 'play' && !onGround;
+  // para que lado olhar: segue a direção do movimento e guarda a última quando para
+  if (Math.abs(cloud.vx) > 25) P.faceTarget = Math.max(-1, Math.min(1, cloud.vx / 320));
+  else P.faceTarget *= Math.pow(0.35, dt);   // parado, volta devagar para a frente
+  P.face = ease(P.face, P.faceTarget, 5, dt);
+
+  let pitch = 0, sy = 1;
+  if (air) {
+    const up = Math.max(-1, Math.min(1, cloud.vy / JUMP));
+    sy = 1 + up * 0.1;                 // subindo estica, caindo achata um pouco
+    pitch = up > 0 ? -0.22 * up : 0.16 * -up;   // subindo inclina para trás, caindo para a frente
+  } else if (state === 'armed' || state === 'ready') {
+    sy = 1 + Math.sin(t * 3.2) * 0.025;   // respirando, pronta para saltar
+  }
+  if (P.hopT > 0) { P.hopT = Math.max(0, P.hopT - dt); sy *= 1 + Math.sin((P.hopT / 0.35) * Math.PI) * 0.12; }
+  P.sy = ease(P.sy, sy, 12, dt);
+  P.pitch = ease(P.pitch, pitch, 7, dt);
+  P.roll = ease(P.roll, -P.face * 0.16, 6, dt);
+
+  // giro completo (suave) a cada 3 estrelas
+  let spin = 0;
+  if (P.spinT > 0) {
+    P.spinT = Math.max(0, P.spinT - dt);
+    const k = 1 - P.spinT / 0.65;
+    spin = (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2) * Math.PI * 2 * P.spinDir;
+  }
+  pose.rotation.set(P.pitch, P.face * 0.62 + spin, P.roll, 'YXZ');
+  pose.scale.set(1 / Math.sqrt(P.sy), P.sy, 1 / Math.sqrt(P.sy));
+  // olhinhos acompanham: para o lado do movimento, para cima subindo e para baixo caindo
+  pet.look(P.face * 0.8, air ? (cloud.vy > 0 ? -0.55 : 0.5) : 0);
+}
+
 // ---------- início ----------
 async function init() {
   petData = await api.getPet();
   if (petData) {
     const pr = progress(petData.xp || 0);
     pet.setStage(pr.stage.id, 1, true);
-    pet.setColor(pr.stage.color, true);
+    pet.setColor(colorHex(petData.color, pr.stage.color), true);
+    setBrightness(petData.brightness ?? 1);
+    const cfg = api.getConfig ? await api.getConfig() : {};
+    pet.setSkins(equippedSkins(petData, !!(cfg && cfg.dev)));
     $('#pet-name').textContent = petData.name || 'Nimbo';
     topScores = (petData.scores || []).slice(0, 10);
     best = topScores.length ? topScores[0].score : 0;

@@ -1,6 +1,7 @@
 // Nimbo: lógica do pet, roda de opções, minijogo e interação com a janela.
-import { createNimbo } from './nimbo3d.js';
-import { STATS, STAT_INFO, progress, MAX_LEVEL, weatherLabel } from './growth.js';
+import { createNimbo, setBrightness, clampBrightness } from './nimbo3d.js';
+import { STATS, STAT_INFO, progress, MAX_LEVEL, xpForLevel, weatherLabel } from './growth.js';
+import { COLORS, colorHex, activeSeason, seasonTiers, equippedSkins, ownedSkins } from './seasons.js';
 
 const api = window.nimbo || {
   // modo navegador (para testes fora do Electron)
@@ -51,6 +52,7 @@ const fresh = () => ({
   name: 'Nimbo', owner: '', fome: 80, energia: 90, alegria: 80, limpeza: 100,
   xp: 0, sleeping: false, born: Date.now(), last: Date.now(),
   best: 0, scores: [], battles: [], cares: 0, meals: 0, baths: 0, jumps: 0, fights: 0,
+  color: null, askedColor: false, skins: [], equip: {}, seasons: {}, brightness: 1,
 });
 let pet = fresh();
 let nimbo;
@@ -92,7 +94,9 @@ function tick(minutes, offline = false) {
 
 function gainXP(n) {
   const before = progress(pet.xp);
+  const xpBefore = pet.xp;
   pet.xp += n;
+  seasonGain(xpBefore);
   const after = progress(pet.xp);
   if (after.level > before.level) {
     burst('sparkle', 5);
@@ -100,7 +104,8 @@ function gainXP(n) {
     if (after.stage.id > before.stage.id) {
       say(`Olha, ${who()}! Virei ${after.stage.name}! ${after.stage.look}.`, true);
     } else if (after.level === MAX_LEVEL) {
-      say('Nível máximo! Obrigado por cuidar de mim!', true);
+      const s = activeSeason();
+      say(s ? `Nível máximo! Agora cada XP vira ponto da temporada ${s.name}!` : 'Nível máximo! Obrigado por cuidar de mim!', true);
     } else {
       say(`Subi para o nível ${after.level}!`, true);
     }
@@ -108,6 +113,40 @@ function gainXP(n) {
 }
 
 // ---------- fala ----------
+// ---------- temporada: depois do nível 30, o XP vira ponto e libera skins ----------
+function seasonGain(xpBefore) {
+  const s = activeSeason();
+  if (!s) return;
+  const cap = xpForLevel(MAX_LEVEL);
+  const gained = pet.xp - Math.max(xpBefore, cap);
+  if (gained <= 0) return;
+  pet.seasons = pet.seasons || {};
+  pet.seasons[s.id] = (pet.seasons[s.id] || 0) + gained;
+  unlockSkins(s, true);
+}
+function unlockSkins(s, announce) {
+  const pts = (pet.seasons && pet.seasons[s.id]) || 0;
+  pet.skins = pet.skins || [];
+  for (const r of seasonTiers(s)) {
+    if (pts < r.points || pet.skins.includes(r.id)) continue;
+    pet.skins.push(r.id);   // fica no guarda-roupa; vestir ou não é escolha de quem cuida
+    if (announce) {
+      burst('star', 6); nimbo.hop();
+      say(`Ganhei: ${r.name}! Dá pra vestir no Caderninho, aba Temporada. ✨`, true);
+    }
+  }
+}
+
+// cor do pet: a escolhida pelo dono ou a da fase; triste, ela fica acinzentada
+function mixHex(a, b, t) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const ch = sh => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t);
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
+}
+let firstPaint = false;
+let DEV = false;   // npm run dev: todas as skins liberadas para teste (só na memória)
+const petHex = () => colorHex(pet.color, progress(pet.xp).stage.color);
+
 function placeAbove(b) {
   const w = b.offsetWidth, h = b.offsetHeight;
   const petTop = CY - 66, petBottom = CY + 60;
@@ -184,11 +223,13 @@ const idleLines = () => [
 
 // ---------- perguntas (nome de quem cuida e cidade) ----------
 let asking = null;   // { onAnswer, fallback }
-function ask(question, { value = '', placeholder = '', fallback = '', onAnswer }) {
-  asking = { onAnswer, fallback };
+function ask(question, { value = '', placeholder = '', fallback = '', colors = false, onAnswer }) {
+  asking = { onAnswer, fallback, colors };
   hideBubble();
   const box = $('#ask');
   $('#ask-q').textContent = question;
+  $('#ask-form').classList.toggle('hidden', colors);
+  $('#ask-colors').classList.toggle('hidden', !colors);
   const input = $('#ask-in');
   input.value = value;
   input.placeholder = placeholder;
@@ -198,11 +239,12 @@ function ask(question, { value = '', placeholder = '', fallback = '', onAnswer }
   visible = { l: 0, t: 0, r: W, b: H };
   placeAbove(box);
   updateCapture(true);
-  setTimeout(() => input.focus(), 50);
+  if (!colors) setTimeout(() => input.focus(), 50);
 }
 function finishAsk(answer) {
   const a = asking;
   asking = null;
+  if (a && a.colors && answer === '') render();   // desfaz a prévia
   $('#ask').classList.add('hidden');
   api.unpark();
   updateCapture();
@@ -215,6 +257,45 @@ function setupAsk() {
   });
   $('#ask-skip').addEventListener('click', () => finishAsk(''));
   $('#ask-in').addEventListener('keydown', e => { if (e.key === 'Escape') finishAsk(''); });
+  // paleta de cores: clicar mostra a prévia no pet; "Essa!" confirma
+  const row = $('#ask-swatches');
+  let picked;
+  COLORS.forEach(c => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sw' + (c.id ? '' : ' stage');
+    b.title = c.name;
+    if (c.hex) b.style.background = c.hex;
+    b.addEventListener('click', () => {
+      picked = c.id;
+      row.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === b));
+      nimbo.setColor(colorHex(c.id, progress(pet.xp).stage.color));
+      nimbo.squish(0.1);
+    });
+    row.appendChild(b);
+  });
+  $('#ask-color-ok').addEventListener('click', () => finishAsk(picked === undefined ? (pet.color ?? null) : picked));
+}
+
+function askColor(then) {
+  if (asking || wheelOpen || busy) { setTimeout(() => askColor(then), 4000); return; }
+  pet.askedColor = true;
+  save();
+  ask('De que cor você quer que eu seja? Clica para experimentar!', {
+    colors: true,
+    onAnswer(id) {
+      if (id !== '') {
+        pet.color = id;
+        const c = COLORS.find(x => x.id === id);
+        nimbo.hop(); burst('sparkle', 3);
+        say(id ? `${c.name}! Fiquei lindo, né?` : 'Vou mudando de cor conforme eu cresço!', true);
+      } else {
+        say('Tudo bem! Dá pra trocar no Caderninho, no Perfil.', true);
+      }
+      render(); save();
+      if (then) setTimeout(then, 3200);
+    },
+  });
 }
 
 function askOwner() {
@@ -230,7 +311,8 @@ function askOwner() {
       } else if (!pet.owner) {
         say('Tudo bem, depois você me conta.', true);
       }
-      if (!pet.askedCity && !(wx && wx.location)) setTimeout(askCity, 3800);
+      const city = () => { if (!pet.askedCity && !(wx && wx.location)) askCity(); };
+      setTimeout(() => (pet.askedColor ? city() : askColor(city)), 3000);
     },
   });
 }
@@ -628,7 +710,10 @@ function render() {
   // cansado: ofegante (não triste). Triste só quando a alegria está baixa.
   const tired = pet.energia < 25;
   const sad = pet.alegria < 30;
-  nimbo.setColor(sad ? '#a59fc0' : p.stage.color);
+  nimbo.setColor(sad ? mixHex(petHex(), '#a59fc0', 0.7) : petHex(), !firstPaint);   // ao abrir, já na cor certa
+  firstPaint = true;
+  nimbo.setSkins(equippedSkins(pet, DEV));
+  setBrightness(pet.brightness ?? 1);
   nimbo.setMood(tired ? 'tired' : sad ? 'sad' : pet.alegria >= 60 ? 'happy' : 'ok');
   document.body.classList.toggle('sleeping', pet.sleeping);
   if (wheelOpen) refreshWheel();
@@ -727,10 +812,13 @@ const SNAP_LINES = {
 async function init() {
   nimbo = createNimbo($('#scene'), { width: W, height: H, center: [CX, CY] });
   const [saved, cfg, w0] = await Promise.all([api.loadPet(), api.getConfig(), api.getWeather ? api.getWeather() : null]);
+  DEV = !!cfg.dev;
   suggestedName = (cfg.username || '').replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).trim();
   let greet = null;
   if (saved) {
     pet = { ...fresh(), ...saved };
+    const s = activeSeason();
+    if (s) unlockSkins(s, false);   // pontos que já bastavam para uma skin
     const away = Math.min((Date.now() - (pet.last || Date.now())) / 60000, 8 * 60);
     if (away > 1) tick(away, true);
     if (away > 30 && !pet.sleeping) greet = `Que saudade, ${who()}! Voltou!`;
@@ -744,7 +832,9 @@ async function init() {
     setTimeout(askOwner, 900);
   } else {
     if (greet) setTimeout(() => say(greet, true), 700);
-    if (!pet.askedCity && !(w0 && w0.location)) setTimeout(askCity, greet ? 4500 : 1200);
+    const city = () => { if (!pet.askedCity && !(w0 && w0.location)) askCity(); };
+    if (!pet.askedColor) setTimeout(() => askColor(city), greet ? 4500 : 1200);
+    else setTimeout(city, greet ? 4500 : 1200);
   }
 
   api.on('snap-hint', edge => nimbo.setLean(edge));
@@ -769,6 +859,17 @@ async function init() {
       const changed = data.owner.trim() !== pet.owner;
       pet.owner = data.owner.trim().slice(0, 20);
       if (changed && pet.owner) say(`Oi, ${pet.owner}!`, true);
+    }
+    if ('color' in data && (data.color === null || COLORS.some(c => c.id === data.color))) {
+      pet.color = data.color;
+      nimbo.squish(0.1);
+    }
+    if (typeof data.brightness === 'number') pet.brightness = clampBrightness(data.brightness);
+    if (data.equip && typeof data.equip === 'object') {
+      const owned = ownedSkins(pet, DEV);
+      const eq = {};
+      for (const [slot, id] of Object.entries(data.equip)) if (id && owned.has(id)) eq[slot] = id;
+      pet.equip = eq;
     }
     render(); save();
   });

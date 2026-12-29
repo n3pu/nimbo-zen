@@ -65,6 +65,20 @@ body.dragging #scene { cursor: grabbing; }
   padding: 0 10px; border-radius: 10px; background: #ffd76a; border: 2px solid var(--ink);
   box-shadow: 0 2px 0 var(--ink);
 }
+#ask .hidden { display: none; }
+#ask-swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; justify-items: center; margin-bottom: 6px; }
+#ask .sw, .sw {
+  width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid var(--ink, #2a1f47);
+  box-shadow: 0 2px 0 var(--ink, #2a1f47); cursor: pointer; transition: transform .12s;
+}
+.sw:hover { transform: scale(1.1); }
+.sw.on { transform: scale(1.12); outline: 2.5px solid #ffd76a; outline-offset: 1px; }
+/* "cor da fase": arco-íris das cores das fases */
+.sw.stage { background: conic-gradient(#9fd6ff, #bccbff, #b5a6ff, #a796ff, #9aa8ff, #9fd6ff); }
+#ask-color-ok {
+  padding: 3px 14px; border-radius: 10px; background: #ffd76a; border: 2px solid var(--ink);
+  box-shadow: 0 2px 0 var(--ink); font-weight: 700;
+}
 #ask-skip { margin-top: 4px; font-size: 10.5px; opacity: .6; text-decoration: underline; }
 
 /* ----- Zzz ----- */

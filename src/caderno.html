@@ -18,6 +18,7 @@
       <button data-tab="cuidar">Cuidados</button>
       <button data-tab="recordes">Recordes</button>
       <button data-tab="clima">Clima</button>
+      <button data-tab="temporada">✨ Temporada</button>
     </nav>
 
     <section id="perfil" class="page on">
@@ -26,6 +27,9 @@
         <div class="names">
           <label>Nome do pet <input id="in-name" maxlength="16"></label>
           <label>Quem cuida <input id="in-owner" maxlength="20" placeholder="Seu nome"></label>
+          <div class="color-pick"><span>Cor <small id="color-name"></small></span><div id="colors"></div></div>
+          <div class="bright-pick"><span>Brilho <small id="bright-val">100%</small></span>
+            <div class="bright-row"><span class="ico">🌙</span><input id="bright" type="range" min="80" max="140" step="5" value="100"><span class="ico">☀️</span><button id="bright-reset" class="link" type="button" title="Voltar para 100%">padrão</button></div></div>
         </div>
       </div>
       <div class="level-card">
@@ -79,6 +83,22 @@
       <p id="no-battles" class="note">Nenhuma batalha ainda.</p>
       <h3>Estrelas cadentes</h3>
       <p id="best-catch" class="note"></p>
+    </section>
+
+    <section id="temporada" class="page">
+      <div id="season-card" class="season-card"></div>
+      <div class="wear-row"><small>Vestir é opcional: escolha o que ele usa.</small><button id="unwear" class="btn alt hidden" type="button">Tirar todas</button></div>
+      <ul id="season-rewards" class="rewards"></ul>
+      <h3>Guarda-roupa</h3>
+      <p id="wardrobe-note" class="note"></p>
+      <ul id="wardrobe" class="rewards small"></ul>
+      <h3>Como funciona</h3>
+      <ul class="how">
+        <li>Até o nível 30 ele só cresce. No <b>nível 30</b>, cada XP que ele ganha durante uma temporada vira <b>ponto da temporada</b>.</li>
+        <li>Cada temporada tem <b>data de início e de fim</b> e libera as skins em ordem, conforme os pontos sobem.</li>
+        <li>A meta foi pensada para quem cuida quase todo dia: a última skin chega perto do fim da temporada, não na primeira semana.</li>
+        <li>O que você conquista é seu para sempre: depois que a temporada acaba, as skins continuam no guarda-roupa.</li>
+      </ul>
     </section>
 
     <section id="clima" class="page">

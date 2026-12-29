@@ -31,7 +31,7 @@ A única coisa que sai do computador é a consulta do clima ao [Open-Meteo](http
 
 ## Como usar
 
-- Na primeira vez, o Nimbo **pergunta o seu nome** e passa a usá-lo nas falas. Depois pergunta **a sua cidade**, para acompanhar o clima. As duas coisas dá para mudar no Caderninho.
+- Na primeira vez, o Nimbo **pergunta o seu nome** e passa a usá-lo nas falas. Depois pergunta **de que cor ele deve ser** e **a sua cidade**, para acompanhar o clima. Tudo isso dá para mudar no Caderninho.
 - **Clique** no pet: carinho. **Arraste**: ele encaixa nas bordas e cantos, em qualquer monitor.
 - **Clique direito**: abre a roda de opções, com Comer, Pegar estrelas cadentes, Salto Estelar, Raio Fofo, Dormir/Acordar, Banho de chuva, Caderninho, Opacidade e Esconder.
   - O anel roxo fininho mostra o XP até o próximo nível. Os 4 arcos coloridos mostram barriga, energia, alegria e limpeza.
@@ -53,6 +53,30 @@ O XP vira **nível**, de 1 a **30, que é o máximo**, e o nível define a **fas
 
 Para chegar ao nível L é preciso `15 × (L−1)^1,8` XP no total. Os primeiros níveis saem em minutos, e o nível 30 leva semanas de cuidado.
 O XP vem de carinho (+1), comer ou banho (+3), estrelas cadentes (+4, mais 1 por estrela), Salto Estelar (+1 a cada 40 pontos, até 80), Raio Fofo (+1 a cada 30 pontos, até 80) e de estar bem cuidado (+1 por minuto, ou +1,5 com média acima de 80%).
+
+## Cores
+
+Dá para escolher a cor do Nimbo no começo (uma paleta aparece no balão; clicando, ele já experimenta a cor) ou depois no **Caderninho → Perfil**.
+São 8 cores (Lilás, Céu, Menta, Rosinha, Pêssego, Limãozinho, Algodão e Tempestade) ou **Cor da fase**, em que ele muda de cor conforme cresce.
+Logo abaixo da cor fica o **Brilho** (80% a 140%, padrão 100%): deixa o Nimbo mais claro ou mais escuro na tela, no Salto Estelar e nos retratos. Em 100%, a parte iluminada dele mostra a cor escolhida como ela é.
+A cor vale em todo lugar onde ele aparece: na tela, no Salto Estelar, no Raio Fofo (em pixel) e nos retratos do Caderninho. Quando está triste, ele fica com um tom acinzentado da própria cor.
+
+## Temporadas e skins
+
+O nível vai de 1 a 30, com o mesmo XP fixo entre os níveis. **Depois do nível 30**, todo XP que ele ganha durante uma temporada vira **ponto da temporada**, e os pontos desbloqueiam skins em ordem.
+Cada temporada tem **data de início e de fim**. O que for conquistado fica para sempre no guarda-roupa. **Vestir é opcional**: a skin conquistada fica guardada, e você escolhe no **Caderninho → Temporada** o que ele usa (Vestir, Tirar ou Tirar todas).
+
+**Virada Estelar** (15/12/2026 a 15/01/2027), de fim de ano:
+
+| Skin | Onde | Pontos |
+|---|---|---|
+| Óculos de estrelinha | rosto | 1350 |
+| Gravatinha de gala | roupa | 3900 |
+| Chapéu de festa (fica no lugar do gorrinho de frio) | cabeça | 6700 |
+| Fogos de artifício | efeito em volta dele | 9500 |
+
+As metas saem da duração da temporada: cerca de 350 pontos por dia, com a última skin em 85% da temporada. Quem cuida quase todo dia conquista tudo perto do fim, não na primeira semana.
+As skins aparecem também no Salto Estelar e, em pixel, no Raio Fofo (os fogos estouram no céu do jogo).
 
 ## Sono
 
@@ -83,7 +107,9 @@ O Nimbo acompanha o tempo da sua cidade pelo [Open-Meteo](https://open-meteo.com
 ## Salto Estelar
 
 Jogo original de subida: a nuvem quica de estrela em estrela rumo ao céu, que vai escurecendo até virar noite.
-Mova o mouse para guiar. A nuvem fica firme, sem balançar. Cada estrela seguida vale mais (10, 20, 30…), e a estrela-cometa rosa dobra os pontos. Se cair para fora da tela, a partida acaba.
+Depois de fechar o painel, a nuvem fica no chão seguindo o mouse de um lado para o outro, e **só salta no primeiro clique** (ou Espaço).
+Durante o jogo ela acompanha o mouse o tempo todo: vira suavemente para o lado em que está indo, estica subindo, inclina caindo e, a cada 3 estrelas, dá um giro completo. A estrela tocada afunda girando até sumir.
+Cada estrela seguida vale mais (10, 20, 30…), e a estrela-cometa rosa dobra os pontos. A partida acaba se ela **voltar ao chão** depois de saltar ou cair para fora da tela.
 A pontuação vai para os recordes, e a partida deixa o pet mais alegre, um pouco cansado e com XP.
 
 ## Raio Fofo (batalha)
@@ -94,7 +120,7 @@ Jogo de batalha em pixel art 8 bits, numa faixa fina (cerca de 650x135 px) que a
 - **Mouse fora**: tudo para e ela fica balançando, pronta para atacar.
 - **Clique**: joga um raio. Asteroide pequeno leva 1 raio (10 pontos) e o grande leva 2 (25 pontos). A cada 5 acertos seguidos o multiplicador sobe, até x4; errar ou deixar passar zera.
 - São 3 corações. Encostar num asteroide tira um, e a nuvem pisca um pouco sem levar dano.
-- A velocidade e a quantidade de asteroides aumentam com a distância. Os sprites são desenhados no código, e a nuvem tem a cor da fase atual (a Gotinha aparece como gota).
+- A velocidade e a quantidade de asteroides aumentam com a distância. Os sprites são desenhados no código. A nuvem tem a cor escolhida e as skins vestidas, e a Gotinha aparece como gota.
 
 ## Para desenvolver
 
@@ -117,7 +143,7 @@ npm run dist
 
 O GitHub gera o .exe sozinho e coloca no Releases (workflow em `.github/workflows/release.yml`):
 
-1. Suba o número em `"version"` no `package.json` (ex.: `1.0.1`) e faça o commit.
+1. Suba o número em `"version"` no `package.json` (ex.: `1.0.1`), escreva as notas da versão em `docs/releases/v1.0.1.md` (viram o texto do Release) e faça o commit.
 2. Crie e envie a tag com o mesmo número:
 
 ```powershell
@@ -137,8 +163,11 @@ git push origin main --tags
 - `src/nimbo3d.js`: o modelo, as animações e os retratos em Three.js (toon).
 - `src/sdf.js`: gera as formas fofas (corpo, estrelas, sol, lua, gorro, nuvenzinhas) como uma superfície só, com união suave entre as bolhas. Assim o contorno segue a silhueta inteira e as partes ficam coladas.
 - `src/growth.js`: níveis, fases e textos de explicação.
+- `src/seasons.js`: cores e temporadas. Para criar uma temporada nova, acrescente um item em `SEASONS` com `start`, `end` e as recompensas; as metas de pontos saem sozinhas da duração. Cada skin nova precisa do desenho 3D em `nimbo3d.js` (`skins`) e do pixel em `batalha.js` (`SKIN_PIX`).
 - `src/app.js`: pet, roda, falas, pergunta do nome e o minijogo das estrelas cadentes.
 - `src/caderno.*`: o Caderninho. `src/jogo.*`: o Salto Estelar. `src/batalha.*`: o Raio Fofo.
 - `src/vendor/`: cópia do Three.js. Depois de atualizar o pacote `three`, copie `three.module.js` e `three.core.js` de novo.
+
+**Modo dev:** `npm run dev` abre o app com todas as skins de temporada liberadas, para testar. É só na memória: nada é gravado como conquista, e fora do modo dev o pet volta ao que ele conquistou de verdade. A bandeja e a aba Temporada avisam quando ele está ligado.
 
 Para depurar, use `$env:NIMBO_DEBUG=1`. Para testar sem mexer no pet de verdade, use `$env:NIMBO_DATA="C:\alguma\pasta"`.

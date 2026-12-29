@@ -69,3 +69,11 @@ h1 { font-size: 15px; font-weight: 800; }
 #top5 li { display: flex; justify-content: space-between; padding: 3px 8px; border-bottom: 1.5px dashed rgba(42, 31, 71, .15); }
 #top5 li.me { background: #fff1b8; border-radius: 8px; font-weight: 800; }
 .row { display: flex; gap: 8px; justify-content: center; }
+
+/* dica antes do primeiro salto */
+.hint {
+  position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
+  background: var(--paper); border: 2.5px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink);
+  padding: 5px 12px; font-size: 13px; animation: hintBob 1.4s ease-in-out infinite;
+}
+@keyframes hintBob { 50% { transform: translate(-50%, -5px); } }

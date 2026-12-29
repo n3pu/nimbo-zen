@@ -1,11 +1,39 @@
 // Caderninho do Nimbo: perfil, crescimento, cuidados e recordes.
 import { STAGES, STATS, STAT_INFO, XP_SOURCES, MAX_LEVEL, progress, xpForLevel as xpFor, weatherLabel } from './growth.js';
-import { renderStagePortraits } from './nimbo3d.js';
+import { renderPortraits, setBrightness, getBrightness } from './nimbo3d.js';
+import {
+  COLORS, colorHex, SLOTS, activeSeason, nextSeason, seasonTiers, seasonStart, seasonEnd,
+  allRewards, timeLeft, fmtDay, equippedSkins, ownedSkins,
+} from './seasons.js';
+let DEV = false;
 
 const api = window.nimbo;
 const $ = s => document.querySelector(s);
-const portraits = renderStagePortraits(STAGES);
 let pet = null;
+
+// retratos 3D com a cor escolhida e as skins vestidas (guardados por combinação)
+const portraitCache = new Map();
+function portrait(stageId, { color, skins = {}, t, zoom, dy } = {}) {
+  const st = STAGES[stageId];
+  const hex = color || colorHex(pet.color, st.color);
+  const key = `${stageId}|${hex}|${JSON.stringify(skins)}|${t ?? ''}|${zoom ?? ''}|${dy ?? ''}|${getBrightness()}`;
+  if (!portraitCache.has(key)) portraitCache.set(key, renderPortraits([{ stage: stageId, scale: st.scale, color: hex, skins, t, zoom, dy }])[0]);
+  return portraitCache.get(key);
+}
+// várias de uma vez num contexto só (mais rápido)
+function warmPortraits(items) {
+  const miss = items.filter(it => !portraitCache.has(it.key));
+  if (!miss.length) return;
+  renderPortraits(miss.map(it => it.spec)).forEach((url, i) => portraitCache.set(miss[i].key, url));
+}
+function stagePortraits() {
+  const items = STAGES.map(st => {
+    const hex = colorHex(pet.color, st.color);
+    return { key: `${st.id}|${hex}|{}||||${getBrightness()}`, spec: { stage: st.id, scale: st.scale, color: hex } };
+  });
+  warmPortraits(items);
+  return items.map(it => portraitCache.get(it.key));
+}
 
 const fmtDate = ts => new Date(ts).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -22,8 +50,14 @@ function moodText(p) {
 
 function renderPerfil() {
   const pr = progress(pet.xp);
+  setBrightness(pet.brightness ?? 1);
+  if (document.activeElement !== $('#bright')) $('#bright').value = Math.round((pet.brightness ?? 1) * 100);
+  $('#bright-val').textContent = `${Math.round((pet.brightness ?? 1) * 100)}%`;
   $('#h-name').textContent = pet.name;
-  $('#portrait').src = portraits[pr.stage.id];
+  $('#portrait').src = portrait(pr.stage.id, { skins: equippedSkins(pet, DEV) });
+  const c = COLORS.find(x => x.id === (pet.color ?? null)) || COLORS[0];
+  $('#color-name').textContent = c.name;
+  document.querySelectorAll('#colors .sw').forEach(b => b.classList.toggle('on', b.dataset.id === String(c.id)));
   if (document.activeElement !== $('#in-name')) $('#in-name').value = pet.name;
   if (document.activeElement !== $('#in-owner')) $('#in-owner').value = pet.owner || '';
   $('#lv').textContent = pr.level;
@@ -52,6 +86,7 @@ function renderPerfil() {
 
 function renderCrescer() {
   const pr = progress(pet.xp);
+  const portraits = stagePortraits();
   $('#timeline').innerHTML = STAGES.map(s => {
     const state = s.id < pr.stage.id ? 'done' : s.id === pr.stage.id ? 'current' : 'locked';
     const range = s.from === s.to ? `nível ${s.from}` : `níveis ${s.from}–${s.to}`;
@@ -95,9 +130,114 @@ function renderRecordes() {
   $('#best-catch').textContent = pet.best ? `Recorde: ${pet.best} estrelas em 12 segundos.` : 'Ainda sem recorde.';
 }
 
+// ---------- temporada ----------
+function rewardCard(r, { state, tag, wear }) {
+  return `<li class="${state}">
+    <img src="${r.img}" alt="">
+    <div><h4>${esc(r.name)}<small>${SLOTS[r.slot]}</small></h4>
+      ${r.desc ? `<p>${esc(r.desc)}</p>` : ''}
+      <span class="tag">${tag}</span></div>
+    ${wear ? `<button class="btn wear" data-wear="${r.id}" data-slot="${r.slot}">${wear}</button>` : ''}
+  </li>`;
+}
+function renderTemporada() {
+  const pr = progress(pet.xp);
+  const owned = ownedSkins(pet, DEV);
+  const eq = equippedSkins(pet, DEV);
+  const s = activeSeason();
+  // miniatura: câmera mais perto da peça (rosto, roupa, cabeça) ou aberta (efeito)
+  const FRAME = { face: { zoom: 1.9, dy: -2 }, body: { zoom: 1.7, dy: -22 }, head: { zoom: 1.5, dy: 28 }, effect: { zoom: 0.95, dy: 8 } };
+  const preview = r => portrait(pr.stage.id, { skins: { [r.slot]: r.id }, t: r.slot === 'effect' ? 1.3 : 0.5, ...FRAME[r.slot] });
+  const wearBtn = r => (owned.has(r.id) ? (eq[r.slot] === r.id ? 'Tirar' : 'Vestir') : '');
+
+  if (s) {
+    const tiers = seasonTiers(s);
+    const pts = Math.floor((pet.seasons && pet.seasons[s.id]) || 0);
+    const goal = tiers[tiers.length - 1].points;
+    const span = seasonEnd(s) - seasonStart(s);
+    const elapsed = Math.min(1, Math.max(0, (Date.now() - seasonStart(s)) / span));
+    const marks = tiers.map(t => `<b style="left:${(t.points / goal) * 100}%"></b>`).join('');
+    const lockMsg = pr.max ? '' : `<small>🔒 Os pontos começam no nível 30. Faltam ${Math.max(0, Math.ceil(xpFor(MAX_LEVEL) - pet.xp))} XP.</small>`;
+    $('#season-card').innerHTML = `
+      <h3>✨ ${esc(s.name)}</h3>
+      <p>${esc(s.theme)}</p>
+      <div class="dates"><span>${fmtDay(s.start)} → ${fmtDay(s.end)}</span><span class="pill">${timeLeft(s)}</span></div>
+      <div class="sbar"><i style="width:${Math.min(100, (pts / goal) * 100)}%"></i>${marks}</div>
+      <small>${pts} / ${goal} pontos · ${Math.round(elapsed * 100)}% da temporada já passou</small>${lockMsg}
+      ${DEV ? '<small class="dev">🛠 Modo dev: todas as skins liberadas para teste (não é gravado).</small>' : ''}`;
+    $('#season-rewards').innerHTML = tiers.map(r => {
+      const have = owned.has(r.id);
+      const tag = have ? (eq[r.slot] === r.id ? 'Conquistada ✓ · vestindo' : 'Conquistada ✓ · guardada') : pr.max ? `Faltam ${Math.max(0, r.points - pts)} pontos (${r.points})` : `${r.points} pontos · nível 30`;
+      return rewardCard({ ...r, img: preview(r) }, { state: have ? 'owned' : 'locked', tag, wear: wearBtn(r) });
+    }).join('');
+  } else {
+    const nx = nextSeason();
+    $('#season-card').innerHTML = `<h3>Sem temporada agora</h3>
+      <p>${nx ? `A próxima, ${esc(nx.name)}, começa em ${fmtDay(nx.start)}.` : 'Logo chega uma temporada nova.'}</p>`;
+    $('#season-rewards').innerHTML = '';
+  }
+
+  $('#unwear').classList.toggle('hidden', !Object.keys(eq).length);
+
+  const inSeason = new Set(s ? s.rewards.map(r => r.id) : []);
+  const past = allRewards().filter(r => owned.has(r.id) && !inSeason.has(r.id));
+  $('#wardrobe-note').textContent = past.length ? '' : 'As skins de temporadas que já acabaram aparecem aqui.';
+  $('#wardrobe').innerHTML = past.map(r =>
+    rewardCard({ ...r, desc: '', img: preview(r) }, { state: 'owned', tag: r.seasonName, wear: wearBtn(r) })).join('');
+}
+
+function setupTemporada() {
+  $('#unwear').addEventListener('click', () => {
+    pet.equip = {};
+    api.updatePet({ equip: {} });
+    renderPerfil(); renderTemporada();
+  });
+  $('#temporada').addEventListener('click', e => {
+    const b = e.target.closest('[data-wear]');
+    if (!b) return;
+    const equip = { ...equippedSkins(pet, DEV) };
+    if (equip[b.dataset.slot] === b.dataset.wear) delete equip[b.dataset.slot];
+    else equip[b.dataset.slot] = b.dataset.wear;
+    pet.equip = equip;
+    api.updatePet({ equip });
+    renderPerfil(); renderTemporada();
+  });
+}
+
+function setupBrightness() {
+  const el = $('#bright');
+  let t;
+  el.addEventListener('input', () => {
+    pet.brightness = Number(el.value) / 100;
+    $('#bright-val').textContent = `${el.value}%`;
+    clearTimeout(t);
+    // o pet muda na hora; os retratos são refeitos quando a mão para
+    api.updatePet({ brightness: pet.brightness });
+    t = setTimeout(renderAll, 180);
+  });
+  $('#bright-reset').addEventListener('click', () => { el.value = 100; el.dispatchEvent(new Event('input')); });
+}
+
+function setupColors() {
+  const row = $('#colors');
+  COLORS.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'sw' + (c.id ? '' : ' stage');
+    b.title = c.name;
+    b.dataset.id = String(c.id);
+    if (c.hex) b.style.background = c.hex;
+    b.addEventListener('click', () => {
+      pet.color = c.id;
+      api.updatePet({ color: c.id });
+      renderAll();
+    });
+    row.appendChild(b);
+  });
+}
+
 function renderAll() {
   if (!pet) return;
-  renderPerfil(); renderCrescer(); renderCuidar(); renderRecordes();
+  renderPerfil(); renderCrescer(); renderCuidar(); renderRecordes(); renderTemporada();
 }
 
 function showTab(id) {
@@ -171,7 +311,11 @@ async function init() {
   pet = await api.getPet();
   if (!pet) pet = { name: 'Nimbo', owner: '', xp: 0, fome: 80, energia: 90, alegria: 80, limpeza: 100, scores: [] };
   const cfg = await api.getConfig();
+  DEV = !!cfg.dev;
   $('#kbd').textContent = cfg.shortcut;
+  setupColors();
+  setupBrightness();
+  setupTemporada();
   renderAll();
   document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
   $('#close').addEventListener('click', () => api.closeSelf());

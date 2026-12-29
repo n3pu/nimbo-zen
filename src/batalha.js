@@ -3,6 +3,7 @@
 // Mouse dentro: ela corre e a esteira de asteroides se aproxima. Clique: raio.
 // Mouse fora: ela espera balançando, pronta para atacar.
 import { progress } from './growth.js';
+import { colorHex, equippedSkins } from './seasons.js';
 
 const api = window.nimbo || { getPet: async () => null, gameResult() {}, closeSelf() {} };
 const $ = s => document.querySelector(s);
@@ -194,6 +195,53 @@ const stars = Array.from({ length: 46 }, () => ({ x: rnd(0, W), y: rnd(0, H * 0.
 const farClouds = Array.from({ length: 4 }, (_, i) => ({ x: i * 60 + rnd(0, 30), y: rnd(H * 0.3, H * 0.55), img: cloudBit(24, 9, '#b9a3e6', i) }));
 const nearClouds = Array.from({ length: 3 }, (_, i) => ({ x: i * 80 + rnd(0, 30), y: rnd(H - 11, H - 7), img: cloudBit(40, 14, '#e9dcff', i + 3) }));
 
+// ---------- skins de temporada em pixel ----------
+const pix = (rows, pal) => sprite(rows[0].length + 2, rows.length + 2, set =>
+  rows.forEach((row, y) => [...row].forEach((ch, x) => pal[ch] && set(x + 1, y + 1, pal[ch]))));
+const SKIN_PIX = {
+  // óculos: armações douradas em volta dos olhos (sem contorno, para não tampar o rosto)
+  'oculos-festa': sprite(10, 5, set => {
+    const g = '#ffd76a', h = '#fff6c2';
+    for (const ox of [0, 5]) {
+      for (let i = 0; i < 4; i++) { set(ox + i, 0, g); set(ox + i, 3, g); }
+      set(ox, 1, g); set(ox, 2, g); set(ox + 3, 1, g); set(ox + 3, 2, g);
+      set(ox + 1, 0, h);
+    }
+    set(4, 1, g);
+  }, { outline: false }),
+  'gravatinha': pix(['##...##', '###o###', '##...##'], { '#': '#ffd76a', o: '#ffb347' }),
+  'chapeu-festa': pix([
+    '...w...', '..www..', '...p...', '..pcp..', '..cpc..', '.pcpcp.', '.cpcpc.', 'pcpcpcp', 'ggggggg',
+  ], { w: '#fffaf3', p: '#ff8cb4', c: '#fff6c2', g: '#ffd76a' }),
+};
+let skinsOn = {};
+
+// fogos pixelados no céu (skin "fogos")
+let fireworks = [], fwAcc = 0;
+const FW = ['#ff8cb4', '#ffd76a', '#9fe8c8', '#9fd6ff', '#c9b3ff'];
+function updateFireworks(dt) {
+  if (!skinsOn.effect) { fireworks = []; return; }
+  fwAcc -= dt;
+  if (fwAcc <= 0) {
+    fwAcc = rnd(0.5, 1.1);
+    fireworks.push({ x: rnd(W * 0.3, W - 12), y: rnd(5, H * 0.5), t: 0, col: FW[Math.floor(rnd(0, FW.length))] });
+  }
+  for (const f of fireworks) f.t += dt;
+  fireworks = fireworks.filter(f => f.t < 0.9);
+}
+function drawFireworks() {
+  for (const f of fireworks) {
+    const k = f.t / 0.9, r = 2 + k * 8;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const x = Math.round(f.x + Math.cos(a) * r), y = Math.round(f.y + Math.sin(a) * r + k * k * 3);
+      ctx.fillStyle = k < 0.7 ? f.col : C.cream;
+      ctx.fillRect(x, y, 1, 1);
+      if (k < 0.5) { ctx.fillStyle = C.cream; ctx.fillRect(Math.round(f.x + Math.cos(a) * r * 0.55), Math.round(f.y + Math.sin(a) * r * 0.55), 1, 1); }
+    }
+  }
+}
+
 // ---------- estado ----------
 let petData = null, heroColor = '#b19cff', isDrop = false;
 let HERO = {};
@@ -262,6 +310,7 @@ function frame(now) {
 }
 
 function update(dt) {
+  updateFireworks(dt);
   cooldown = Math.max(0, cooldown - dt);
   shootT = Math.max(0, shootT - dt);
   invT = Math.max(0, invT - dt);
@@ -365,6 +414,7 @@ function draw() {
   }
   ctx.drawImage(MOON, W - 70, 2);
   for (const c of farClouds) ctx.drawImage(c.img, Math.round(c.x), Math.round(c.y));
+  drawFireworks();
   for (const c of nearClouds) ctx.drawImage(c.img, Math.round(c.x), Math.round(c.y));
 
   // linhas de velocidade e fumacinha ficam atrás de tudo
@@ -440,7 +490,13 @@ function drawHero() {
     x += Math.round(Math.sin(T * 2.2) * 1.5);
     y += Math.round(Math.sin(T * 4.4) * 1.2);
   }
-  ctx.drawImage(img, Math.round(x - 15), Math.round(y - 13));
+  const ox = Math.round(x - 15), oy = Math.round(y - 13);
+  ctx.drawImage(img, ox, oy);
+  // skins por cima: posições do rosto e do topo da cabeça no sprite
+  const [fx, fy] = isDrop ? [15, 14] : [19, 13];
+  if (skinsOn.face) ctx.drawImage(SKIN_PIX[skinsOn.face], ox + fx - 4, oy + fy - 1);
+  if (skinsOn.body) ctx.drawImage(SKIN_PIX[skinsOn.body], ox + fx - 4, oy + fy + 5);
+  if (skinsOn.head) { const [hx, hy] = isDrop ? [15, 4] : [18, 5]; ctx.drawImage(SKIN_PIX[skinsOn.head], ox + hx - 4, oy + hy - 10); }
 }
 
 // ---------- telas ----------
@@ -476,7 +532,9 @@ $('#close').addEventListener('click', () => api.closeSelf());
   petData = await api.getPet();
   if (petData) {
     const pr = progress(petData.xp || 0);
-    heroColor = pr.stage.color;
+    heroColor = colorHex(petData.color, pr.stage.color);
+    const cfg = api.getConfig ? await api.getConfig() : {};
+    skinsOn = equippedSkins(petData, !!(cfg && cfg.dev));
     isDrop = pr.stage.id === 0;
     $('#pet-name').textContent = petData.name || 'Nimbo';
   }

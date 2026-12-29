@@ -11,6 +11,8 @@ const SNAP_DIST = 48;
 const MARGIN = 2;
 const SHORTCUT = 'CommandOrControl+Alt+N';
 const DEBUG = !!process.env.NIMBO_DEBUG;
+// modo dev (npm run dev): libera todas as skins de temporada para teste, sem gravar como conquista
+const DEV = process.argv.includes('--dev') || !!process.env.NIMBO_DEV;
 
 let win = null;
 let tray = null;
@@ -297,6 +299,7 @@ function buildTrayMenu() {
         { label: 'Inferior direito', click: () => moveToCorner('bottom-right') },
       ],
     },
+    ...(DEV ? [{ label: 'Modo dev: todas as skins liberadas', enabled: false }, { type: 'separator' }] : []),
     { label: 'Caderninho do Nimbo', click: () => openCaderno() },
     { label: 'Salto Estelar', click: openJogo },
     { label: 'Raio Fofo (batalha)', click: openBatalha },
@@ -467,7 +470,7 @@ ipcMain.on('unpark', unpark);
 ipcMain.on('hide', hideWindow);
 ipcMain.handle('cycle-opacity', cycleOpacity);
 ipcMain.handle('get-config', () => ({
-  opacity: config.opacity, shortcut: SHORTCUT.replace('CommandOrControl', 'Ctrl'), pet: PET, win: [WIN_W, WIN_H],
+  opacity: config.opacity, shortcut: SHORTCUT.replace('CommandOrControl', 'Ctrl'), pet: PET, win: [WIN_W, WIN_H], dev: DEV,
   username: (() => { try { return require('os').userInfo().username; } catch { return ''; } })(),
 }));
 ipcMain.handle('load-pet', () => loadJSON(petPath(), null));
