@@ -1,2 +1,32 @@
+# dependências e builds
 node_modules/
 dist/
+out/
+
+# dados do pet e informações pessoais
+# (o app salva em %APPDATA%\Nimbo, fora do projeto; isto impede que uma cópia entre por engano)
+pet.json
+janela.json
+*.pet.json
+dados/
+data/
+userdata/
+.nimbo-data/
+
+# ambiente, segredos e logs
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.log
+npm-debug.log*
+
+# sistema e editores
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+.idea/
+.claude/

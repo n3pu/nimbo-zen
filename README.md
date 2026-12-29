@@ -5,18 +5,29 @@ O app se chama **Nimbo Zen**; o bichinho dentro dele é o **Nimbo**.
 Um bichinho de nuvem que flutua sobre as outras janelas do Windows. Não tem cartão nem moldura: na tela aparece só ele.
 Desenhado em Three.js com cara de desenho animado: sombra chapada em 3 tons, contorno escuro e borda branca de adesivo, sem brilho.
 
-## Rodar
+## Baixar e instalar
 
-```powershell
-npm install
-npm start
-```
+Só para **Windows 10 ou 11 (64 bits)**.
 
-Para gerar um `.exe` portátil, que não precisa de instalação, em `dist\`:
+1. Na página do projeto no GitHub, abra **[Releases](https://github.com/n3pu/nimbo-zen/releases/latest)** e baixe o arquivo `NimboZen-<versão>-portable.exe`.
+2. Coloque o arquivo onde quiser (por exemplo, numa pasta `Nimbo Zen` dentro de Documentos) e dê dois cliques. **Não precisa instalar**: o .exe é portátil.
+3. Como o app não tem assinatura digital paga, o Windows pode mostrar **"O Windows protegeu o computador"** (SmartScreen). Clique em **Mais informações → Executar assim mesmo**. Isso aparece só na primeira vez.
+4. O Nimbo aparece flutuando na tela e o ícone dele fica na **bandeja** (perto do relógio).
 
-```powershell
-npm run dist
-```
+**Abrir junto com o Windows (opcional):** aperte `Win + R`, digite `shell:startup` e Enter. Na pasta que abrir, crie um atalho para o `.exe` (botão direito no .exe → *Mostrar mais opções* → *Criar atalho*, e arraste o atalho para lá).
+
+**Atualizar:** baixe o .exe novo no Releases e use no lugar do antigo. O pet e os recordes continuam, porque ficam salvos fora do .exe.
+
+**Desinstalar:** feche o app (bandeja → *Sair*) e apague o .exe e o atalho, se criou. Para apagar também o pet e os recordes, apague a pasta `%APPDATA%\Nimbo` (cole esse caminho na barra do Explorador de Arquivos).
+
+## Privacidade
+
+Tudo fica só no seu computador, na pasta `%APPDATA%\Nimbo\`:
+- `pet.json`: o pet (nome, nível, atributos), o seu nome e os recordes dos jogos.
+- `janela.json`: posição na tela, opacidade, a cidade escolhida e o último clima.
+
+Nada disso fica na pasta do projeto, então não vai para o Git (o `.gitignore` também bloqueia esses arquivos, por garantia).
+A única coisa que sai do computador é a consulta do clima ao [Open-Meteo](https://open-meteo.com): o nome da cidade, na busca, e as coordenadas dela. Não há conta, anúncio nem coleta de dados.
 
 ## Como usar
 
@@ -75,8 +86,6 @@ Jogo original de subida: a nuvem quica de estrela em estrela rumo ao céu, que v
 Mova o mouse para guiar. A nuvem fica firme, sem balançar. Cada estrela seguida vale mais (10, 20, 30…), e a estrela-cometa rosa dobra os pontos. Se cair para fora da tela, a partida acaba.
 A pontuação vai para os recordes, e a partida deixa o pet mais alegre, um pouco cansado e com XP.
 
-Posição, opacidade, cidade, estado do pet e recordes ficam salvos em `%APPDATA%\Nimbo\`.
-
 ## Raio Fofo (batalha)
 
 Jogo de batalha em pixel art 8 bits, numa faixa fina (cerca de 650x135 px) que abre logo acima da barra de tarefas, centralizada. Ela se arrasta pela alça listrada da esquerda e fecha no ✕ ou com Esc. A nuvem atravessa o céu da esquerda para a direita com um raio na mão:
@@ -87,7 +96,41 @@ Jogo de batalha em pixel art 8 bits, numa faixa fina (cerca de 650x135 px) que a
 - São 3 corações. Encostar num asteroide tira um, e a nuvem pisca um pouco sem levar dano.
 - A velocidade e a quantidade de asteroides aumentam com a distância. Os sprites são desenhados no código, e a nuvem tem a cor da fase atual (a Gotinha aparece como gota).
 
-## Estrutura
+## Para desenvolver
+
+Precisa do [Node.js](https://nodejs.org) 20 ou mais novo.
+
+```powershell
+git clone https://github.com/n3pu/nimbo-zen.git
+cd nimbo-zen
+npm install
+npm start
+```
+
+Para gerar o `.exe` portátil na sua máquina (sai em `dist\NimboZen-<versão>-portable.exe`):
+
+```powershell
+npm run dist
+```
+
+### Publicar uma versão nova
+
+O GitHub gera o .exe sozinho e coloca no Releases (workflow em `.github/workflows/release.yml`):
+
+1. Suba o número em `"version"` no `package.json` (ex.: `1.0.1`) e faça o commit.
+2. Crie e envie a tag com o mesmo número:
+
+```powershell
+git tag v1.0.1
+```
+
+```powershell
+git push origin main --tags
+```
+
+3. Em alguns minutos o .exe aparece em **Releases**. Dá também para rodar o build sem publicar, pela aba **Actions → Release → Run workflow** (o .exe fica nos artefatos da execução).
+
+### Estrutura
 
 - `src/main.js`: janelas (pet, Caderninho, jogo), clique que atravessa, arrasto, encaixe, bandeja, atalho e persistência.
 - `src/preload.js`: ponte segura entre as janelas e o processo principal.

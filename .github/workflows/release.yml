@@ -1,0 +1,41 @@
+# Gera o .exe portátil do Nimbo Zen e publica na aba Releases do GitHub.
+# Dispara quando uma tag de versão é enviada (ex.: git tag v1.0.0 && git push origin v1.0.0)
+# ou manualmente pela aba Actions ("Run workflow").
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # --publish never: quem publica é o passo abaixo, não o electron-builder
+      - run: npm run dist -- --publish never
+
+      - name: Guardar o .exe como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: NimboZen-portable
+          path: dist/*.exe
+
+      - name: Publicar no Releases
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.exe
+          generate_release_notes: true

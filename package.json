@@ -21,7 +21,8 @@
     ],
     "win": {
       "target": "portable",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "artifactName": "NimboZen-${version}-portable.${ext}"
     }
   },
   "devDependencies": {
@@ -30,5 +31,9 @@
   },
   "dependencies": {
     "three": "^0.188.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/n3pu/nimbo-zen.git"
   }
 }
